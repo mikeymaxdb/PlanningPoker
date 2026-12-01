@@ -29,8 +29,7 @@ io.on('connection', (socket) => {
     socket.name = 'User'
 
     socket.on('action', (payload) => {
-        const { type } = payload
-        const { data } = payload
+        const { type, data } = payload
 
         // These control their own sync
         const performSync = (type != 'room' && type != 'reset')
