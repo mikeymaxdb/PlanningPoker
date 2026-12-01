@@ -12,8 +12,6 @@ class Room{
 		this._stage = 1;
 		this._autoFlip = false;
 
-		this._areReseting = false;
-
 		this.io = io;
 	}
 
@@ -46,14 +44,6 @@ class Room{
 		this._autoFlip = autoFlip;
 	}
 
-	get areReseting(){
-		return this._areReseting;
-	}
-
-	set areReseting(ar){
-		this._areReseting = ar;
-	}
-
 
 	// Generated props
 	get data(){
@@ -81,49 +71,31 @@ class Room{
 	}
 
 	reset(){
-		this.areReseting = true;
 		this.stage = STAGES.VOTING;
-		this.sync();
-		this.areReseting = false;
+		return this.sync(true);
 	}
 
-	sync(){
-		// Update clients
-		var clients = this.io.sockets.adapter.rooms[this.name];
-		if(!clients){
+	async sync(isReset = false){
+		const sockets = await this.io.in(this.name).fetchSockets();
+		if(sockets.length === 0){
 			return;
 		}
 
-		var DB = this.data;
+		if(isReset){
+			sockets.forEach((sock) => { sock.vote = ""; });
+			this.io.to(this.name).emit('update', {vote: ""});
+		}
 
-		DB.users = [];
+		const users = sockets.map((sock) => ({name: sock.name, vote: sock.vote}));
+		const haveAllVotes = users.every((user) => !!user.vote);
 
-	    var haveAllVotes = true;
+		this.io.to(this.name).emit('update', {...this.data, users});
 
-		for(var id in clients.sockets) {
-			var sock = this.io.sockets.sockets[id];
-
-			if(this.areReseting){
-				sock.vote = "";
-				sock.emit('update',{vote:sock.vote});
-			}
-
-			var user = {};
-			user.name = sock.name;
-			user.vote = sock.vote;
-
-			DB.users.push(user);
-
-	        haveAllVotes = haveAllVotes && !!(sock.vote);
-		};
-
-		this.io.to(this.name).emit('update', DB);
-
-	    // Autoflip
-	    if(this.autoFlip && haveAllVotes && this.canVote){
-	        this.flip();
-	        this.sync();
-	    }
+		// Autoflip
+		if(this.autoFlip && haveAllVotes && this.canVote){
+			this.flip();
+			await this.sync();
+		}
 	}
 }
 

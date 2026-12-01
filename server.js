@@ -2,7 +2,6 @@
 
 var express = require('express');
 var App = express();
-var Router = express.Router();
 
 var Room = require('./Room.js');
 
@@ -54,10 +53,8 @@ io.on('connection', (socket)=>{
                 }
 
                 socket.room = Rooms[data];
-
-                socket.join(data,function(){
-                    socket.room.sync();
-                });
+                socket.join(data);
+                socket.room.sync();
 
                 break;
             case "name":
